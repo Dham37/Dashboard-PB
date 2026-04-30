@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Pickup PB</title>
+<style>
+:root {
+  --bg: #0f1117;
+  --card: #1a1d27;
+  --border: #2a2d3a;
+  --text: #e2e8f0;
+  --muted: #64748b;
+  --blue: #3b82f6;
+  --green: #22c55e;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --purple: #a855f7;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+.header { background: var(--card); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.header h1 { font-size: 1.2rem; font-weight: 700; color: #fff; }
+.header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.header-right { display: flex; align-items: center; gap: 10px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; display: inline-block; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.refresh-time { font-size: 11px; color: var(--muted); }
+.btn-refresh { background: var(--border); border: 1px solid #3a3d4a; color: var(--text); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.btn-refresh:hover { background: #2a2d3a; }
+
+.main { padding: 1.5rem; }
+
+/* SUMMARY */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+.scard { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; }
+.scard .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+.scard .val { font-size: 2rem; font-weight: 700; line-height: 1; }
+.scard .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* FILTER */
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 1.2rem; }
+.finput { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; outline: none; min-width: 200px; }
+.finput:focus { border-color: var(--blue); }
+.fsel { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; outline: none; cursor: pointer; }
+.count { background: var(--border); color: var(--muted); font-size: 11px; padding: 4px 10px; border-radius: 20px; margin-left: auto; }
+
+/* TABLE */
+.tbl-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.tbl-scroll { overflow-x: auto; max-height: 65vh; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead { position: sticky; top: 0; z-index: 10; background: #12151f; }
+th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; border-bottom: 1px solid var(--border); }
+tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr:hover { background: rgba(255,255,255,0.03); }
+tbody tr:last-child { border-bottom: none; }
+td { padding: 10px 14px; white-space: nowrap; }
+td.name-cell { white-space: normal; max-width: 240px; line-height: 1.4; }
+
+/* BADGE */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.b-online { background: rgba(34,197,94,0.15); color: var(--green); }
+.b-offline { background: rgba(239,68,68,0.15); color: var(--red); }
+.b-blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+.b-type { background: rgba(168,85,247,0.12); color: var(--purple); }
+.b-pickup-hi { background: rgba(239,68,68,0.2); color: var(--red); font-size: 13px; padding: 3px 10px; }
+.b-pickup-md { background: rgba(245,158,11,0.2); color: var(--yellow); font-size: 13px; padding: 3px 10px; }
+.b-pickup-lo { background: rgba(59,130,246,0.15); color: var(--blue); font-size: 13px; padding: 3px 10px; }
+.b-pickup-zero { background: rgba(100,116,139,0.15); color: var(--muted); font-size: 13px; padding: 3px 10px; }
+
+/* PROGRESS */
+.prog-wrap { display: flex; align-items: center; gap: 8px; }
+.prog-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; min-width: 60px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; }
+.prog-txt { font-size: 11px; min-width: 32px; text-align: right; }
+
+.pwa-link { color: var(--blue); text-decoration: none; font-size: 11px; }
+.pwa-link:hover { text-decoration: underline; }
+
+.loading { display: flex; align-items: center; justify-content: center; padding: 4rem; gap: 1rem; flex-direction: column; }
+.spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.empty { text-align: center; padding: 3rem; color: var(--muted); }
+.footer { font-size: 11px; color: var(--muted); margin-top: 1rem; text-align: right; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>⚡ Dashboard Pickup Power Bank</h1>
+    <p>Auto refresh setiap 5 menit dari Google Sheets</p>
+  </div>
+  <div class="header-right">
+    <span class="dot"></span>
+    <span class="refresh-time" id="refreshTime">Memuat...</span>
+    <button class="btn-refresh" onclick="loadData()">⟳ Refresh</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="summary" id="summary"></div>
+
+  <div class="filters">
+    <input class="finput" id="search" placeholder="🔍 Cari terminal / area..." oninput="render()">
+    <select class="fsel" id="filterArea" onchange="render()"><option value="">Semua Area</option></select>
+    <select class="fsel" id="filterConn" onchange="render()">
+      <option value="">Semua Koneksi</option>
+      <option value="online">Online</option>
+      <option value="offline">Offline</option>
+    </select>
+    <select class="fsel" id="filterSort" onchange="render()">
+      <option value="pickup-desc">Pickup ↓ Terbesar</option>
+      <option value="pickup-asc">Pickup ↑ Terkecil</option>
+      <option value="pb-desc">Current PB ↓</option>
+      <option value="pb-asc">Current PB ↑</option>
+    </select>
+    <span class="count" id="countBadge">0 terminal</span>
+  </div>
+
+  <div class="tbl-wrap">
+    <div class="tbl-scroll">
+      <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <span style="color:var(--muted);font-size:13px">Memuat data dari Google Sheets...</span>
+      </div>
+      <table id="table" style="display:none">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Terminal</th>
+            <th>Area</th>
+            <th>Type</th>
+            <th>Koneksi</th>
+            <th>Jumlah Slot</th>
+            <th>PB%</th>
+            <th style="color:var(--purple)">Jumlah PB</th>
+            <th>Ideal 50%</th>
+            <th>PB Lock</th>
+            <th>Slot Kosong</th>
+            <th style="color:var(--blue)">⬆ Pickup</th>
+            <th>PWA</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty" style="display:none">Tidak ada data yang cocok</div>
+    </div>
+  </div>
+  <p class="footer" id="footer"></p>
+</div>
+
+<script>
+// URL Google Sheets CSV
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTMWv2mD7Ji9EY5gAuC0tRquUY7qQGBT-rI4IpsU6JfrM-7XrLOom3Q4GTpt1dWYbEYEH146BWpPfxD/pub?gid=1421174182&single=true&output=csv';
+
+// Kolom berdasarkan index (A=0, B=1, ... L=11, M=12, N=13)
+// A=Terminal ID, B=Terminal Name, C=typeID, D=AWS Connectivity
+// E=Number of Slots, F=currentPB%, G=Deployed Area
+// H=Latitude, I=Longitude, J=Total Empty Slot, K=Total PB Lock
+// L=currentPB (index 11), M=Ideal50% (index 12), N=PickupPB (index 13), O=PWA (index 14)
+
+let rawData = [];
+
+async function loadData() {
+  document.getElementById('refreshTime').textContent = 'Memuat...';
+  try {
+    const res = await fetch(CSV_URL + '&t=' + Date.now());
+    const text = await res.text();
+    const rows = text.trim().split('\n').map(r => r.split(','));
+    const headers = rows[0];
+
+    rawData = rows.slice(1)
+      .filter(r => r[0] && r[0].trim() && r[0].trim() !== '')
+      .map(r => ({
+        terminalId:  r[0]  ? r[0].trim()  : '',
+        name:        r[1]  ? r[1].trim()  : '',
+        typeId:      r[2]  ? r[2].trim()  : '',
+        connectivity:r[3]  ? r[3].trim().toUpperCase() : '',
+        slots:       parseInt(r[4])  || 0,
+        pbPct:       parseInt(r[5])  || 0,   // strip % handled below
+        area:        r[6]  ? r[6].trim()  : '',
+        emptySlot:   parseInt(r[9])  || 0,
+        pbLock:      parseInt(r[10]) || 0,
+        currentPB:   parseInt(r[11]) || 0,   // col L
+        ideal:       parseInt(r[12]) || 0,   // col M
+        pickup:      parseInt(r[13]) || 0,   // col N = L - M
+        pwa:         r[14] ? r[14].trim() : ''
+      }));
+
+    populateAreaFilter();
+    render();
+
+    const now = new Date().toLocaleTimeString('id-ID');
+    document.getElementById('refreshTime').textContent = 'Update: ' + now;
+  } catch(e) {
+    document.getElementById('refreshTime').textContent = '⚠ Gagal memuat';
+    console.error(e);
+  }
+}
+
+function populateAreaFilter() {
+  const sel = document.getElementById('filterArea');
+  const cur = sel.value;
+  const areas = [...new Set(rawData.map(r => r.area).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Semua Area</option>';
+  areas.forEach(a => {
+    const o = document.createElement('option');
+    o.value = a; o.textContent = a;
+    if (a === cur) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function pbColor(pct) {
+  if (pct >= 70) return '#22c55e';
+  if (pct >= 40) return '#f59e0b';
+  return '#ef4444';
+}
+
+function pickupBadgeClass(p) {
+  if (p === 0) return 'b-pickup-zero';
+  if (p >= 5)  return 'b-pickup-hi';
+  if (p >= 3)  return 'b-pickup-md';
+  return 'b-pickup-lo';
+}
+
+function render() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const area   = document.getElementById('filterArea').value;
+  const conn   = document.getElementById('filterConn').value;
+  const sort   = document.getElementById('filterSort').value;
+
+  let data = rawData.filter(r => {
+    const matchSearch = !search || r.name.toLowerCase().includes(search) || r.area.toLowerCase().includes(search) || r.terminalId.toLowerCase().includes(search);
+    const matchArea   = !area || r.area === area;
+    const matchConn   = !conn || (conn === 'online' ? r.connectivity === 'TRUE' : r.connectivity !== 'TRUE');
+    return matchSearch && matchArea && matchConn;
+  });
+
+  data.sort((a, b) => {
+    if (sort === 'pickup-desc') return b.pickup - a.pickup;
+    if (sort === 'pickup-asc')  return a.pickup - b.pickup;
+    if (sort === 'pb-desc')     return b.currentPB - a.currentPB;
+    if (sort === 'pb-asc')      return a.currentPB - b.currentPB;
+    return 0;
+  });
+
+  // Summary
+  const totalPickup  = data.reduce((s, r) => s + r.pickup, 0);
+  const online       = data.filter(r => r.connectivity === 'TRUE').length;
+  const offline      = data.filter(r => r.connectivity !== 'TRUE').length;
+  const highPriority = data.filter(r => r.pickup >= 5).length;
+  const avgPct       = data.length ? Math.round(data.reduce((s, r) => s + r.pbPct, 0) / data.length) : 0;
+
+  document.getElementById('summary').innerHTML = `
+    <div class="scard"><div class="lbl">Total Terminal</div><div class="val" style="color:var(--blue)">${data.length}</div><div class="sub">dari ${rawData.length} total</div></div>
+    <div class="scard"><div class="lbl">Total Pickup PB</div><div class="val" style="color:var(--blue)">${totalPickup}</div><div class="sub">unit harus diambil</div></div>
+    <div class="scard"><div class="lbl">Prioritas Tinggi</div><div class="val" style="color:var(--red)">${highPriority}</div><div class="sub">pickup ≥ 5 PB</div></div>
+    <div class="scard"><div class="lbl">Online</div><div class="val" style="color:var(--green)">${online}</div><div class="sub">${offline} offline</div></div>
+    <div class="scard"><div class="lbl">Rata-rata PB%</div><div class="val" style="color:var(--purple)">${avgPct}%</div><div class="sub">current fill rate</div></div>
+  `;
+
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('countBadge').textContent = data.length + ' terminal';
+
+  if (data.length === 0) {
+    document.getElementById('table').style.display = 'none';
+    document.getElementById('empty').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('table').style.display = 'table';
+  document.getElementById('empty').style.display = 'none';
+
+  document.getElementById('tbody').innerHTML = data.map((r, i) => {
+    const color = pbColor(r.pbPct);
+    const bc    = pickupBadgeClass(r.pickup);
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td class="name-cell">
+        <div style="font-weight:500">${r.name || '-'}</div>
+        <div style="font-size:10px;color:var(--muted)">${r.terminalId}</div>
+      </td>
+      <td style="color:var(--muted);font-size:11px">${r.area || '-'}</td>
+      <td><span class="badge b-type">${r.typeId || '-'}</span></td>
+      <td><span class="badge ${r.connectivity === 'TRUE' ? 'b-online' : 'b-offline'}">${r.connectivity === 'TRUE' ? 'Online' : 'Offline'}</span></td>
+      <td style="text-align:center">${r.slots}</td>
+      <td>
+        <div class="prog-wrap">
+          <div class="prog-bar"><div class="prog-fill" style="width:${r.pbPct}%;background:${color}"></div></div>
+          <span class="prog-txt" style="color:${color}">${r.pbPct}%</span>
+        </div>
+      </td>
+      <td style="text-align:center;color:var(--purple);font-weight:600">${r.currentPB}</td>
+      <td style="text-align:center;color:var(--muted)">${r.ideal}</td>
+      <td style="text-align:center;color:var(--red)">${r.pbLock}</td>
+      <td style="text-align:center;color:var(--muted)">${r.emptySlot}</td>
+      <td style="text-align:center"><span class="badge ${bc}">${r.pickup}</span></td>
+      <td><a href="${r.pwa || '#'}" target="_blank" class="pwa-link">Buka ↗</a></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('footer').textContent = 'Data terakhir diperbarui: ' + new Date().toLocaleString('id-ID');
+}
+
+// Load data
+loadData();
+
+// Auto refresh 5 menit
+setInterval(loadData, 5 * 60 * 1000);
+</script>
+</body>
+</html>
