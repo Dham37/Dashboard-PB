@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard PB - Replenish & Pickup</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --pickup: #3b82f6;
+    --pickup-light: #1d3a6e;
+    --replenish: #f59e0b;
+    --replenish-light: #6b3f0a;
+    --green: #22c55e;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--card); border-bottom: 1px solid var(--border); padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  .header-left h1 { font-size: 1.2rem; font-weight: 700; color: #fff; }
+  .header-left p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .refresh-info { font-size: 11px; color: var(--muted); }
+  .refresh-btn { background: var(--border); border: 1px solid #3a3d4a; color: var(--text); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.2s; }
+  .refresh-btn:hover { background: #2a2d3a; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; display: inline-block; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* TABS */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); background: var(--card); padding: 0 1.5rem; }
+  .tab { padding: 12px 20px; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; color: var(--muted); transition: all 0.2s; }
+  .tab.active-pickup { border-bottom-color: var(--pickup); color: var(--pickup); }
+  .tab.active-replenish { border-bottom-color: var(--replenish); color: var(--replenish); }
+  .tab:hover { color: var(--text); }
+
+  /* MAIN */
+  .main { padding: 1.5rem; }
+
+  /* SUMMARY CARDS */
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+  .summary-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.2rem; }
+  .summary-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .summary-card .value { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+  .summary-card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .val-blue { color: var(--pickup); }
+  .val-yellow { color: var(--replenish); }
+  .val-green { color: var(--green); }
+  .val-red { color: var(--red); }
+  .val-purple { color: var(--purple); }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.2rem; align-items: center; }
+  .filter-input { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; outline: none; min-width: 200px; }
+  .filter-input:focus { border-color: var(--pickup); }
+  .filter-select { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 6px; font-size: 12px; outline: none; cursor: pointer; }
+  .filter-select:focus { border-color: var(--pickup); }
+  .filter-label { font-size: 12px; color: var(--muted); }
+  .count-badge { background: var(--border); color: var(--muted); font-size: 11px; padding: 4px 10px; border-radius: 20px; margin-left: auto; }
+
+  /* TABLE */
+  .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .table-scroll { overflow-x: auto; max-height: 60vh; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead { position: sticky; top: 0; z-index: 10; }
+  thead tr { background: #12151f; }
+  th { padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; }
+  th:hover { color: var(--text); }
+  th .sort-icon { margin-left: 4px; opacity: 0.4; }
+  th.sorted .sort-icon { opacity: 1; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 10px 14px; white-space: nowrap; color: var(--text); }
+  td.name-cell { white-space: normal; max-width: 220px; line-height: 1.4; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-online { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge-offline { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-blue { background: rgba(59,130,246,0.15); color: var(--pickup); }
+  .badge-yellow { background: rgba(245,158,11,0.15); color: var(--replenish); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+
+  /* PROGRESS BAR */
+  .progress-wrap { display: flex; align-items: center; gap: 8px; }
+  .progress-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; min-width: 60px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .progress-text { font-size: 11px; color: var(--muted); min-width: 32px; text-align: right; }
+
+  /* PWA LINK */
+  .pwa-link { color: var(--pickup); text-decoration: none; font-size: 11px; }
+  .pwa-link:hover { text-decoration: underline; }
+
+  /* LOADING */
+  .loading { display: flex; align-items: center; justify-content: center; padding: 4rem; flex-direction: column; gap: 1rem; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--pickup); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 3rem; color: var(--muted); font-size: 13px; }
+
+  /* LAST UPDATED */
+  .last-updated { font-size: 11px; color: var(--muted); margin-top: 1rem; text-align: right; }
+
+  /* AREA CHART MINI */
+  .area-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.5rem; }
+  .area-chip { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 5px 12px; font-size: 11px; color: var(--muted); cursor: pointer; transition: all 0.2s; }
+  .area-chip:hover, .area-chip.active { background: var(--border); color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>⚡ Dashboard Power Bank</h1>
+    <p>Monitoring Replenish & Pickup PB — Auto refresh setiap 5 menit</p>
+  </div>
+  <div class="header-right">
+    <span class="status-dot"></span>
+    <span class="refresh-info" id="lastRefresh">Memuat data...</span>
+    <button class="refresh-btn" onclick="loadAll()">⟳ Refresh</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active-pickup" id="tab-pickup" onclick="switchTab('pickup')">🔵 Pickup PB</div>
+  <div class="tab" id="tab-replenish" onclick="switchTab('replenish')">🟡 Replenish PB</div>
+</div>
+
+<div class="main">
+
+  <!-- PICKUP SECTION -->
+  <div id="section-pickup">
+    <div class="summary-grid" id="summary-pickup"></div>
+    <div class="filters">
+      <span class="filter-label">Filter:</span>
+      <input class="filter-input" id="search-pickup" placeholder="🔍 Cari terminal / area..." oninput="renderPickup()">
+      <select class="filter-select" id="area-pickup" onchange="renderPickup()">
+        <option value="">Semua Area</option>
+      </select>
+      <select class="filter-select" id="conn-pickup" onchange="renderPickup()">
+        <option value="">Semua Koneksi</option>
+        <option value="TRUE">Online</option>
+        <option value="FALSE">Offline</option>
+      </select>
+      <select class="filter-select" id="sort-pickup" onchange="renderPickup()">
+        <option value="pickup-desc">Pickup ↓ Terbesar</option>
+        <option value="pickup-asc">Pickup ↑ Terkecil</option>
+        <option value="pb-desc">PB% ↓</option>
+        <option value="pb-asc">PB% ↑</option>
+      </select>
+      <span class="count-badge" id="count-pickup">0 terminal</span>
+    </div>
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <div class="loading" id="loading-pickup">
+          <div class="spinner"></div>
+          <span style="color:var(--muted);font-size:13px;">Memuat data Pickup PB...</span>
+        </div>
+        <table id="table-pickup" style="display:none;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Terminal</th>
+              <th>Area</th>
+              <th>Type</th>
+              <th>Koneksi</th>
+              <th>Slot</th>
+              <th>PB%</th>
+              <th style="color:var(--purple)">Jumlah PB</th>
+              <th>PB Terkunci</th>
+              <th>Slot Kosong</th>
+              <th style="color:var(--pickup)">⬆ Pickup</th>
+              <th>PWA</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-pickup"></tbody>
+        </table>
+        <div class="empty" id="empty-pickup" style="display:none;">Tidak ada data yang cocok</div>
+      </div>
+    </div>
+    <p class="last-updated" id="updated-pickup"></p>
+  </div>
+
+  <!-- REPLENISH SECTION -->
+  <div id="section-replenish" style="display:none;">
+    <div class="summary-grid" id="summary-replenish"></div>
+    <div class="filters">
+      <span class="filter-label">Filter:</span>
+      <input class="filter-input" id="search-replenish" placeholder="🔍 Cari terminal / area..." oninput="renderReplenish()">
+      <select class="filter-select" id="area-replenish" onchange="renderReplenish()">
+        <option value="">Semua Area</option>
+      </select>
+      <select class="filter-select" id="conn-replenish" onchange="renderReplenish()">
+        <option value="">Semua Koneksi</option>
+        <option value="TRUE">Online</option>
+        <option value="FALSE">Offline</option>
+      </select>
+      <select class="filter-select" id="sort-replenish" onchange="renderReplenish()">
+        <option value="replenish-desc">Replenish ↓ Terbesar</option>
+        <option value="replenish-asc">Replenish ↑ Terkecil</option>
+        <option value="pb-desc">PB% ↓</option>
+        <option value="pb-asc">PB% ↑</option>
+      </select>
+      <span class="count-badge" id="count-replenish">0 terminal</span>
+    </div>
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <div class="loading" id="loading-replenish">
+          <div class="spinner" style="border-top-color:var(--replenish)"></div>
+          <span style="color:var(--muted);font-size:13px;">Memuat data Replenish PB...</span>
+        </div>
+        <table id="table-replenish" style="display:none;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Terminal</th>
+              <th>Area</th>
+              <th>Type</th>
+              <th>Koneksi</th>
+              <th>Slot</th>
+              <th>PB%</th>
+              <th style="color:var(--purple)">Jumlah PB</th>
+              <th>PB Charging</th>
+              <th>Ready Rent</th>
+              <th>Slot Kosong</th>
+              <th>PB Lock</th>
+              <th style="color:var(--replenish)">⬇ Replenish</th>
+              <th>PWA</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-replenish"></tbody>
+        </table>
+        <div class="empty" id="empty-replenish" style="display:none;">Tidak ada data yang cocok</div>
+      </div>
+    </div>
+    <p class="last-updated" id="updated-replenish"></p>
+  </div>
+
+</div>
+
+<script>
+const PICKUP_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTMWv2mD7Ji9EY5gAuC0tRquUY7qQGBT-rI4IpsU6JfrM-7XrLOom3Q4GTpt1dWYbEYEH146BWpPfxD/pub?gid=2147311730&single=true&output=csv';
+const REPLENISH_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTMWv2mD7Ji9EY5gAuC0tRquUY7qQGBT-rI4IpsU6JfrM-7XrLOom3Q4GTpt1dWYbEYEH146BWpPfxD/pub?gid=1421174182&single=true&output=csv';
+
+let pickupData = [];
+let replenishData = [];
+let activeTab = 'pickup';
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('section-pickup').style.display = tab === 'pickup' ? 'block' : 'none';
+  document.getElementById('section-replenish').style.display = tab === 'replenish' ? 'block' : 'none';
+  document.getElementById('tab-pickup').className = 'tab' + (tab === 'pickup' ? ' active-pickup' : '');
+  document.getElementById('tab-replenish').className = 'tab' + (tab === 'replenish' ? ' active-replenish' : '');
+}
+
+function getColor(pct) {
+  const n = parseInt(pct);
+  if (n >= 70) return '#22c55e';
+  if (n >= 40) return '#f59e0b';
+  return '#ef4444';
+}
+
+function fetchCSV(url) {
+  return new Promise((resolve, reject) => {
+    Papa.parse(url, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      transformHeader: h => h.trim(),
+      complete: r => resolve(r.data),
+      error: e => reject(e)
+    });
+  });
+}
+
+async function loadAll() {
+  document.getElementById('lastRefresh').textContent = 'Memuat...';
+  try {
+    const [pickup, replenish] = await Promise.all([fetchCSV(PICKUP_URL), fetchCSV(REPLENISH_URL)]);
+    pickupData = pickup.filter(r => r['Terminal ID'] && r['Terminal ID'].trim());
+    replenishData = replenish.filter(r => r['Terminal ID'] && r['Terminal ID'].trim());
+    populateAreaFilter('area-pickup', pickupData);
+    populateAreaFilter('area-replenish', replenishData);
+    renderPickup();
+    renderReplenish();
+    const now = new Date().toLocaleTimeString('id-ID');
+    document.getElementById('lastRefresh').textContent = `Update: ${now}`;
+  } catch(e) {
+    document.getElementById('lastRefresh').textContent = 'Gagal memuat data';
+    console.error(e);
+  }
+}
+
+function populateAreaFilter(id, data) {
+  const sel = document.getElementById(id);
+  const current = sel.value;
+  const areas = [...new Set(data.map(r => r['Deployed Area']).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">Semua Area</option>';
+  areas.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a; opt.textContent = a;
+    if (a === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+function filterData(data, searchId, areaId, connId) {
+  const search = document.getElementById(searchId).value.toLowerCase();
+  const area = document.getElementById(areaId).value;
+  const conn = document.getElementById(connId).value;
+  return data.filter(r => {
+    const matchSearch = !search || (r['Terminal Name'] || '').toLowerCase().includes(search) || (r['Deployed Area'] || '').toLowerCase().includes(search) || (r['Terminal ID'] || '').toLowerCase().includes(search);
+    const matchArea = !area || r['Deployed Area'] === area;
+    const matchConn = !conn || String(r['AWS Connectivity']).toUpperCase() === conn;
+    return matchSearch && matchArea && matchConn;
+  });
+}
+
+function renderPickup() {
+  let data = filterData(pickupData, 'search-pickup', 'area-pickup', 'conn-pickup');
+  const sort = document.getElementById('sort-pickup').value;
+  data.sort((a, b) => {
+    if (sort === 'pickup-desc') return (parseInt(b['PickupPB']) || 0) - (parseInt(a['PickupPB']) || 0);
+    if (sort === 'pickup-asc') return (parseInt(a['PickupPB']) || 0) - (parseInt(b['PickupPB']) || 0);
+    if (sort === 'pb-desc') return (parseInt(b['currentPB%']) || 0) - (parseInt(a['currentPB%']) || 0);
+    if (sort === 'pb-asc') return (parseInt(a['currentPB%']) || 0) - (parseInt(b['currentPB%']) || 0);
+    return 0;
+  });
+
+  // Summary
+  const totalPickup = data.reduce((s, r) => s + (parseInt(r['PickupPB']) || 0), 0);
+  const online = data.filter(r => String(r['AWS Connectivity']).toUpperCase() === 'TRUE').length;
+  const offline = data.filter(r => String(r['AWS Connectivity']).toUpperCase() === 'FALSE').length;
+  const avgPB = data.length ? Math.round(data.reduce((s, r) => s + (parseInt(r['currentPB%']) || 0), 0) / data.length) : 0;
+  const highPickup = data.filter(r => (parseInt(r['PickupPB']) || 0) >= 5).length;
+
+  document.getElementById('summary-pickup').innerHTML = `
+    <div class="summary-card"><div class="label">Total Terminal</div><div class="value val-blue">${data.length}</div><div class="sub">dari ${pickupData.length} total</div></div>
+    <div class="summary-card"><div class="label">Total Pickup PB</div><div class="value val-blue">${totalPickup}</div><div class="sub">unit harus diambil</div></div>
+    <div class="summary-card"><div class="label">Prioritas Tinggi</div><div class="value val-red">${highPickup}</div><div class="sub">pickup ≥ 5 PB</div></div>
+    <div class="summary-card"><div class="label">Online</div><div class="value val-green">${online}</div><div class="sub">${offline} offline</div></div>
+    <div class="summary-card"><div class="label">Rata-rata PB%</div><div class="value val-purple">${avgPB}%</div><div class="sub">current fill rate</div></div>
+  `;
+
+  // Table
+  document.getElementById('loading-pickup').style.display = 'none';
+  document.getElementById('count-pickup').textContent = `${data.length} terminal`;
+
+  if (data.length === 0) {
+    document.getElementById('table-pickup').style.display = 'none';
+    document.getElementById('empty-pickup').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('table-pickup').style.display = 'table';
+  document.getElementById('empty-pickup').style.display = 'none';
+
+  const tbody = document.getElementById('tbody-pickup');
+  tbody.innerHTML = data.map((r, i) => {
+    const pct = parseInt(r['currentPB%']) || 0;
+    const currentPB = parseInt(r['currentPB']) || parseInt(r['Ideal50%'] ? (parseInt(r['Number of Slots']||0) - parseInt(r['Total Empty Slot']||0) - parseInt(r['Total PB Lock']||0)) : 0);
+    const pickup = parseInt(r['PickupPB']) || 0;
+    const online = String(r['AWS Connectivity']).toUpperCase() === 'TRUE';
+    const color = getColor(pct);
+    const pickupBadge = pickup >= 5 ? 'badge-red' : pickup >= 3 ? 'badge-yellow' : 'badge-blue';
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td class="name-cell">
+        <div style="font-weight:500">${r['Terminal Name'] || '-'}</div>
+        <div style="font-size:10px;color:var(--muted)">${r['Terminal ID'] || ''}</div>
+      </td>
+      <td style="color:var(--muted);font-size:11px">${r['Deployed Area'] || '-'}</td>
+      <td><span class="badge badge-blue">${r['typeID'] || '-'}</span></td>
+      <td><span class="badge ${online ? 'badge-online' : 'badge-offline'}">${online ? 'Online' : 'Offline'}</span></td>
+      <td style="text-align:center">${r['Number of Slots'] || '-'}</td>
+      <td>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+          <span class="progress-text" style="color:${color}">${pct}%</span>
+        </div>
+      </td>
+      <td style="text-align:center;color:var(--purple);font-weight:600">${parseInt(r['Number of Slots']||0) - parseInt(r['Total Empty Slot']||0) - parseInt(r['Total PB Lock']||0)}</td>
+      <td style="text-align:center;color:var(--red)">${r['Total PB Lock'] || 0}</td>
+      <td style="text-align:center;color:var(--muted)">${r['Total Empty Slot'] || 0}</td>
+      <td style="text-align:center"><span class="badge ${pickupBadge}" style="font-size:13px;padding:3px 10px">${pickup}</span></td>
+      <td><a href="${r['PWA'] || '#'}" target="_blank" class="pwa-link">Buka ↗</a></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('updated-pickup').textContent = `Data terakhir diperbarui: ${new Date().toLocaleString('id-ID')}`;
+}
+
+function renderReplenish() {
+  let data = filterData(replenishData, 'search-replenish', 'area-replenish', 'conn-replenish');
+  const sort = document.getElementById('sort-replenish').value;
+  data.sort((a, b) => {
+    if (sort === 'replenish-desc') return (parseInt(b['Replenish']) || 0) - (parseInt(a['Replenish']) || 0);
+    if (sort === 'replenish-asc') return (parseInt(a['Replenish']) || 0) - (parseInt(b['Replenish']) || 0);
+    if (sort === 'pb-desc') return (parseInt(b['currentPB%']) || 0) - (parseInt(a['currentPB%']) || 0);
+    if (sort === 'pb-asc') return (parseInt(a['currentPB%']) || 0) - (parseInt(b['currentPB%']) || 0);
+    return 0;
+  });
+
+  // Summary
+  const totalReplenish = data.reduce((s, r) => s + (parseInt(r['Replenish']) || 0), 0);
+  const online = data.filter(r => String(r['AWS Connectivity']).toUpperCase() === 'TRUE').length;
+  const offline = data.filter(r => String(r['AWS Connectivity']).toUpperCase() === 'FALSE').length;
+  const avgPB = data.length ? Math.round(data.reduce((s, r) => s + (parseInt(r['currentPB%']) || 0), 0) / data.length) : 0;
+  const highReplenish = data.filter(r => (parseInt(r['Replenish']) || 0) >= 5).length;
+  const totalReady = data.reduce((s, r) => s + (parseInt(r['Total Ready to Rent']) || 0), 0);
+
+  document.getElementById('summary-replenish').innerHTML = `
+    <div class="summary-card"><div class="label">Total Terminal</div><div class="value val-yellow">${data.length}</div><div class="sub">dari ${replenishData.length} total</div></div>
+    <div class="summary-card"><div class="label">Total Replenish</div><div class="value val-yellow">${totalReplenish}</div><div class="sub">unit harus diisi</div></div>
+    <div class="summary-card"><div class="label">Prioritas Tinggi</div><div class="value val-red">${highReplenish}</div><div class="sub">replenish ≥ 5 PB</div></div>
+    <div class="summary-card"><div class="label">Online</div><div class="value val-green">${online}</div><div class="sub">${offline} offline</div></div>
+    <div class="summary-card"><div class="label">Ready to Rent</div><div class="value val-purple">${totalReady}</div><div class="sub">rata-rata PB ${avgPB}%</div></div>
+  `;
+
+  // Table
+  document.getElementById('loading-replenish').style.display = 'none';
+  document.getElementById('count-replenish').textContent = `${data.length} terminal`;
+
+  if (data.length === 0) {
+    document.getElementById('table-replenish').style.display = 'none';
+    document.getElementById('empty-replenish').style.display = 'block';
+    return;
+  }
+
+  document.getElementById('table-replenish').style.display = 'table';
+  document.getElementById('empty-replenish').style.display = 'none';
+
+  const tbody = document.getElementById('tbody-replenish');
+  tbody.innerHTML = data.map((r, i) => {
+    const pct = parseInt(r['currentPB%']) || 0;
+    const slots = parseInt(r['Number of Slots']) || 0;
+    const emptySlot = parseInt(r['Total Empty Slot']) || 0;
+    const pbLock = parseInt(r['Total PB Lock']) || 0;
+    const charging = parseInt(r['Total PB Charging']) || 0;
+    const currentPB = slots - emptySlot - pbLock - charging;
+    const replenish = parseInt(r['Replenish']) || 0;
+    const online = String(r['AWS Connectivity']).toUpperCase() === 'TRUE';
+    const color = getColor(pct);
+    const repBadge = replenish >= 7 ? 'badge-red' : replenish >= 4 ? 'badge-yellow' : 'badge-green';
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td class="name-cell">
+        <div style="font-weight:500">${r['Terminal Name'] || '-'}</div>
+        <div style="font-size:10px;color:var(--muted)">${r['Terminal ID'] || ''}</div>
+      </td>
+      <td style="color:var(--muted);font-size:11px">${r['Deployed Area'] || '-'}</td>
+      <td><span class="badge badge-yellow">${r['typeID'] || '-'}</span></td>
+      <td><span class="badge ${online ? 'badge-online' : 'badge-offline'}">${online ? 'Online' : 'Offline'}</span></td>
+      <td style="text-align:center">${r['Number of Slots'] || '-'}</td>
+      <td>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${color}"></div></div>
+          <span class="progress-text" style="color:${color}">${pct}%</span>
+        </div>
+      </td>
+      <td style="text-align:center;color:var(--purple);font-weight:600">${currentPB}</td>
+      <td style="text-align:center;color:var(--muted)">${r['Total PB Charging'] || 0}</td>
+      <td style="text-align:center;color:var(--green)">${r['Total Ready to Rent'] || 0}</td>
+      <td style="text-align:center;color:var(--muted)">${r['Total Empty Slot'] || 0}</td>
+      <td style="text-align:center;color:var(--red)">${r['Total PB Lock'] || 0}</td>
+      <td style="text-align:center"><span class="badge ${repBadge}" style="font-size:13px;padding:3px 10px">${replenish}</span></td>
+      <td><a href="${r['PWA'] || '#'}" target="_blank" class="pwa-link">Buka ↗</a></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('updated-replenish').textContent = `Data terakhir diperbarui: ${new Date().toLocaleString('id-ID')}`;
+}
+
+// Load on start
+loadAll();
+
+// Auto refresh every 5 minutes
+setInterval(loadAll, 5 * 60 * 1000);
+</script>
+</body>
+</html>
